@@ -1,0 +1,20 @@
+{
+  "name": "politiq",
+  "version": "1.0.0",
+  "description": "PolitIQ — AI Government & Political Intelligence Platform",
+  "private": true,
+  "scripts": {
+    "start": "npx serve . -p 3000",
+    "dev": "npx serve . -p 3000 --no-clipboard",
+    "serve": "npx serve . -p 3000"
+  },
+  "devDependencies": {
+    "serve": "^14.2.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": ["politiq", "political-intelligence", "ai", "government", "supabase"],
+  "license": "UNLICENSED",
+  "author": "PolitIQ"
+}

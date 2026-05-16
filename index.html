@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="PolitIQ — AI Government & Political Intelligence Platform. Track narratives, media cycles, public sentiment, and influence networks." />
+  <title>PolitIQ — AI Political Intelligence Platform</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --gold:    #D4AF37;
+      --gold-dk: #B8941F;
+      --bg:      #0a0a12;
+      --surface: rgba(255,255,255,0.02);
+      --border:  rgba(255,255,255,0.07);
+      --text:    #e2e8f0;
+      --muted:   #64748b;
+      --red:     #ef4444;
+      --green:   #22c55e;
+      --blue:    #3b82f6;
+      --purple:  #a78bfa;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* ── SCREENS ── */
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* ── TOAST ── */
+    #piq-toast-container {
+      position: fixed; bottom: 24px; right: 24px;
+      display: flex; flex-direction: column; gap: 8px;
+      z-index: 99999; pointer-events: none;
+    }
+    .piq-toast {
+      padding: 12px 20px; border-radius: 10px;
+      font-size: 0.85rem; font-weight: 500;
+      color: #fff; pointer-events: all; cursor: pointer;
+      opacity: 1; transition: opacity 0.3s ease;
+      max-width: 360px;
+    }
+    .piq-toast.success { background: rgba(34,197,94,0.95); }
+    .piq-toast.error   { background: rgba(239,68,68,0.95); }
+    .piq-toast.info    { background: rgba(30,30,50,0.97); border: 1px solid var(--border); }
+
+    /* ── PROGRESS BAR ── */
+    #piq-progress {
+      position: fixed; top: 0; left: 0; right: 0; height: 2px;
+      background: var(--gold); z-index: 99998;
+      width: 0; transition: width 0.3s ease; display: none;
+    }
+    #piq-progress.active { display: block; }
+
+    /* ── SCROLLBARS ── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 99px; }
+
+    /* ── INPUTS global ── */
+    input, textarea, select {
+      color-scheme: dark;
+      outline: none;
+    }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .screen.active > * { animation: fadeIn 0.25s ease; }
+
+    /* ── HOME HERO ── */
+    .hero-gradient {
+      background: radial-gradient(ellipse at 50% 0%, rgba(212,175,55,0.12) 0%, transparent 60%),
+                  radial-gradient(ellipse at 80% 50%, rgba(59,130,246,0.06) 0%, transparent 50%),
+                  #0a0a12;
+    }
+
+    /* ── HOME NAV ── */
+    .home-nav {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(10,10,18,0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 40px;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px;
+    }
+    .home-nav a {
+      color: #94a3b8; text-decoration: none; font-size: 0.87rem;
+      padding: 6px 14px; border-radius: 8px;
+      transition: color 0.2s;
+      cursor: pointer;
+    }
+    .home-nav a:hover { color: var(--text); }
+
+    .btn-primary {
+      padding: 10px 24px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-dk));
+      border: none; border-radius: 8px;
+      color: #000; font-weight: 700; font-size: 0.9rem;
+      cursor: pointer; text-decoration: none; display: inline-block;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(212,175,55,0.3); }
+
+    /* ── FEATURE CARDS ── */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px; padding: 24px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .feature-card:hover { border-color: rgba(212,175,55,0.3); transform: translateY(-2px); }
+
+    /* ── BUYERS ── */
+    .buyer-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 14px;
+      background: rgba(212,175,55,0.08);
+      border: 1px solid rgba(212,175,55,0.18);
+      border-radius: 99px;
+      color: #D4AF37; font-size: 0.82rem;
+    }
+
+    /* ── PRICING ── */
+    .pricing-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 28px;
+      display: flex; flex-direction: column;
+    }
+    .pricing-card.featured {
+      border-color: rgba(212,175,55,0.4);
+      background: linear-gradient(145deg, rgba(212,175,55,0.05), rgba(10,10,18,0.8));
+    }
+
+    /* ── STAT ── */
+    .impact-stat { text-align: center; }
+    .impact-stat .num { font-size: 2.5rem; font-weight: 800; color: var(--gold); }
+    .impact-stat .lbl { color: var(--muted); font-size: 0.82rem; margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+<!-- Progress Bar -->
+<div id="piq-progress"></div>
+
+<!-- Toast Container -->
+<div id="piq-toast-container"></div>
+
+<!-- Toast Script -->
+<script>
+window.showToast = function(msg, type, duration) {
+  var c = document.getElementById('piq-toast-container');
+  if (!c) return;
+  var t = document.createElement('div');
+  t.className = 'piq-toast ' + (type || 'info');
+  t.textContent = msg;
+  t.onclick = function() { t.style.opacity = '0'; setTimeout(function(){ t.remove(); }, 300); };
+  c.appendChild(t);
+  setTimeout(function() {
+    t.style.opacity = '0';
+    setTimeout(function(){ t.remove(); }, 300);
+  }, duration || 3500);
+};
+window.showProgress = function(on) {
+  var b = document.getElementById('piq-progress');
+  if (!b) return;
+  if (on) { b.style.width='0'; b.classList.add('active'); setTimeout(function(){b.style.width='70%';},50); }
+  else { b.style.width='100%'; setTimeout(function(){b.classList.remove('active');b.style.width='0';},300); }
+};
+</script>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: HOME
+════════════════════════════════════════════════════════════ -->
+<div id="screen-home" class="screen hero-gradient">
+
+  <!-- Nav -->
+  <nav class="home-nav">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="width:36px;height:36px;background:linear-gradient(135deg,#D4AF37,#B8941F);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;">🏛️</div>
+      <span style="font-size:1.1rem;font-weight:700;color:#D4AF37;">PolitIQ</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:4px;">
+      <a href="#features" onclick="scrollTo(0,600);return false;">Features</a>
+      <a href="#buyers"   onclick="scrollTo(0,1200);return false;">Who It's For</a>
+      <a href="#pricing"  onclick="scrollTo(0,1800);return false;">Pricing</a>
+      <a data-screen="signin" style="margin-left:8px;">Sign In</a>
+      <a data-screen="register" class="btn-primary" style="margin-left:8px;">Get Access →</a>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section style="text-align:center;padding:100px 40px 80px;">
+    <div style="display:inline-flex;align-items:center;gap:8px;padding:6px 16px;background:rgba(212,175,55,0.08);border:1px solid rgba(212,175,55,0.2);border-radius:99px;margin-bottom:28px;">
+      <span style="width:6px;height:6px;border-radius:50%;background:#22c55e;display:inline-block;"></span>
+      <span style="color:#D4AF37;font-size:0.8rem;font-weight:500;">AI-Native Political Intelligence — Live</span>
+    </div>
+    <h1 style="font-size:clamp(2.2rem,6vw,4.5rem);font-weight:800;line-height:1.1;margin-bottom:24px;max-width:900px;margin-left:auto;margin-right:auto;">
+      The Intelligence Platform<br/>
+      <span style="color:#D4AF37;">Politics Runs On</span>
+    </h1>
+    <p style="color:#94a3b8;font-size:1.1rem;max-width:620px;margin:0 auto 40px;line-height:1.7;">
+      Track narratives, predict media cycles, map influence networks, and generate crisis responses — all in real time. Built for campaigns, governments, and consultants who can't afford to be caught off guard.
+    </p>
+    <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;">
+      <a data-screen="register" class="btn-primary" style="font-size:1rem;padding:14px 32px;">Start Intelligence →</a>
+      <a data-screen="signin" style="padding:14px 32px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:8px;color:#94a3b8;text-decoration:none;font-size:1rem;">Sign In</a>
+    </div>
+  </section>
+
+  <!-- Impact Stats -->
+  <section style="padding:40px 40px 80px;max-width:900px;margin:0 auto;">
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:40px;">
+      <div class="impact-stat"><div class="num">9</div><div class="lbl">Intelligence Modules</div></div>
+      <div class="impact-stat"><div class="num">50+</div><div class="lbl">Narrative Categories</div></div>
+      <div class="impact-stat"><div class="num">3</div><div class="lbl">Live News APIs</div></div>
+      <div class="impact-stat"><div class="num">100%</div><div class="lbl">AI-Native</div></div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features" style="padding:60px 40px;max-width:1200px;margin:0 auto;">
+    <h2 style="text-align:center;font-size:2rem;font-weight:700;margin-bottom:12px;">What PolitIQ Does</h2>
+    <p style="text-align:center;color:#64748b;margin-bottom:48px;">9 AI-powered intelligence modules in one platform</p>
+    <div class="feature-grid">
+
+      <div class="feature-card">
+        <div style="font-size:2rem;margin-bottom:14px;">📡</div>
+        <h3 style="color:#D4AF37;margin-bottom:8px;">Live Intelligence Feed</h3>
+        <p style="color:#94a3b8;font-size:0.85rem;line-height:1.6;">Real-time news ingestion with automatic narrative classification, threat scoring, and media cycle phase detection.</p>
+      </div>
+
+      <div class="feature-card">
+        <div style="font-size:2rem;margin-bottom:14px;">🧠</div>
+        <h3 style="color:#D4AF37;margin-bottom:8px;">Narrative Forecasting</h3>
+        <p style="color:#94a3b8;font-size:0.85rem;line-height:1.6;">AI-generated 48-hour narrative trajectory forecasts. Know what's coming before the media does.</p>
+      </div>
+
+      <div class="feature-card">
+        <div style="font-size:2rem;margin-bottom:14px;">📊</div>
+        <h3 style="color:#D4AF37;margin-bottom:8px;">Sentiment Analysis</h3>
+        <p style="color:#94a3b8;font-size:0.85rem;line-height:1.6;">Multi-text sentiment tracking with trend detection. Paste any statement, headline, or speech.</p>
+      </div>
+
+      <div class="feature-card">
+        <div style="font-size:2rem;margin-bottom:14px;">🎯</div>
+        <h3 style="color:#D4AF37;margin-bottom:8px;">Debate Preparation</h3>
+        <p style="color:#94a3b8;font-size:0.85rem;line-height:1.6;">AI-generated debate briefs with talking points, likely attacks, rebuttals, and memorable lines.</p>
+      </div>
+
+      <div class="feature-card">
+        <div style="font-size:2rem;margin-bottom:14px;">🕸️</div>
+        <h3 style="color:#D4AF37;margin-bottom:8px;">Influence Mapping</h3>
+        <p style="color:#94a3b8;font-size:0.85rem;line-height:1.6;">Identify power brokers, swing influencers, and media amplifiers. Map who controls the narrative.</p>
+      </div>
+
+      <div class="feature-card">
+        <div style="font-size:2rem;margin-bottom:14px;">🚨</div>
+        <h3 style="color:#D4AF37;margin-bottom:8px;">Crisis Response Engine</h3>
+        <p style="color:#94a3b8;font-size:0.85rem;line-height:1.6;">Instant crisis response plans with immediate/short-term/long-term actions, key messages, and what to avoid.</p>
+      </div>
+
+      <div class="feature-card">
+        <div style="font-size:2rem;margin-bottom:14px;">🛡️</div>
+        <h3 style="color:#D4AF37;margin-bottom:8px;">Opposition Analysis</h3>
+        <p style="color:#94a3b8;font-size:0.85rem;line-height:1.6;">Detect attack patterns in opponent statements. Get tailored response frameworks for every attack type.</p>
+      </div>
+
+      <div class="feature-card">
+        <div style="font-size:2rem;margin-bottom:14px;">📋</div>
+        <h3 style="color:#D4AF37;margin-bottom:8px;">Intelligence Briefings</h3>
+        <p style="color:#94a3b8;font-size:0.85rem;line-height:1.6;">Auto-generate classified-style briefing documents with executive summaries and recommended actions.</p>
+      </div>
+
+      <div class="feature-card">
+        <div style="font-size:2rem;margin-bottom:14px;">📱</div>
+        <h3 style="color:#D4AF37;margin-bottom:8px;">SMS Alert System</h3>
+        <p style="color:#94a3b8;font-size:0.85rem;line-height:1.6;">TextBee-powered SMS alerts for breaking narratives. Crisis notifications delivered to your phone instantly.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Who It's For -->
+  <section id="buyers" style="padding:60px 40px;background:rgba(255,255,255,0.01);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+    <div style="max-width:900px;margin:0 auto;text-align:center;">
+      <h2 style="font-size:2rem;font-weight:700;margin-bottom:12px;">Built For Political Professionals</h2>
+      <p style="color:#64748b;margin-bottom:40px;">Anyone who operates in the political arena needs intelligence</p>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
+        ${['🏛️ Government Officials','📋 Lobbyists','🗳️ Campaign Teams','💼 Political Consultants','📰 Political Journalists','🔬 Policy Researchers','🏦 Think Tanks','🤝 Trade Associations','🌐 International Affairs','⚖️ Legal & Regulatory Teams'].map(function(b){
+          return '<span class="buyer-badge">' + b + '</span>';
+        }).join('')}
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing -->
+  <section id="pricing" style="padding:80px 40px;max-width:1100px;margin:0 auto;">
+    <h2 style="text-align:center;font-size:2rem;font-weight:700;margin-bottom:12px;">Intelligence Pricing</h2>
+    <p style="text-align:center;color:#64748b;margin-bottom:48px;">Serious intelligence for serious operators</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">
+
+      <div class="pricing-card">
+        <div style="color:#D4AF37;font-size:0.85rem;font-weight:600;margin-bottom:8px;">ANALYST</div>
+        <div style="font-size:2.5rem;font-weight:800;margin-bottom:4px;">Free</div>
+        <div style="color:#64748b;font-size:0.82rem;margin-bottom:24px;">Get started · No credit card</div>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;margin-bottom:28px;flex:1;">
+          ${['✓ 10 intelligence scans/day','✓ Live news feed','✓ Sentiment analysis','✓ Basic narrative scoring','✓ Crisis response templates'].map(function(f){ return '<li style="color:#94a3b8;font-size:0.83rem;">' + f + '</li>'; }).join('')}
+        </ul>
+        <a data-screen="register" class="btn-primary" style="text-align:center;display:block;">Get Started →</a>
+      </div>
+
+      <div class="pricing-card featured">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="color:#D4AF37;font-size:0.85rem;font-weight:600;">PROFESSIONAL</span>
+          <span style="padding:2px 10px;background:rgba(212,175,55,0.15);border:1px solid rgba(212,175,55,0.3);border-radius:99px;color:#D4AF37;font-size:0.72rem;">Most Popular</span>
+        </div>
+        <div style="font-size:2.5rem;font-weight:800;margin-bottom:4px;">$299<span style="font-size:1rem;font-weight:400;color:#64748b;">/mo</span></div>
+        <div style="color:#64748b;font-size:0.82rem;margin-bottom:24px;">Per seat · Billed monthly</div>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;margin-bottom:28px;flex:1;">
+          ${['✓ Unlimited intelligence scans','✓ AI narrative forecasting','✓ Debate preparation AI','✓ Influence mapping','✓ SMS crisis alerts','✓ Saved briefings','✓ API access','✓ Priority support'].map(function(f){ return '<li style="color:#94a3b8;font-size:0.83rem;">' + f + '</li>'; }).join('')}
+        </ul>
+        <a data-screen="register" class="btn-primary" style="text-align:center;display:block;">Start Free Trial →</a>
+      </div>
+
+      <div class="pricing-card">
+        <div style="color:#D4AF37;font-size:0.85rem;font-weight:600;margin-bottom:8px;">ENTERPRISE</div>
+        <div style="font-size:2.5rem;font-weight:800;margin-bottom:4px;">Custom</div>
+        <div style="color:#64748b;font-size:0.82rem;margin-bottom:24px;">Government & large organisations</div>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;margin-bottom:28px;flex:1;">
+          ${['✓ Everything in Professional','✓ Dedicated instance','✓ Custom API integrations','✓ White-label option','✓ On-premise deployment','✓ SLA & compliance docs','✓ Dedicated analyst support','✓ Custom training'].map(function(f){ return '<li style="color:#94a3b8;font-size:0.83rem;">' + f + '</li>'; }).join('')}
+        </ul>
+        <a href="mailto:intelligence@politiq.ai" style="display:block;text-align:center;padding:11px;border:1px solid rgba(212,175,55,0.3);border-radius:8px;color:#D4AF37;text-decoration:none;font-weight:600;font-size:0.9rem;">Contact Sales →</a>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer style="border-top:1px solid var(--border);padding:40px;text-align:center;">
+    <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;">
+      <div style="width:28px;height:28px;background:linear-gradient(135deg,#D4AF37,#B8941F);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:0.9rem;">🏛️</div>
+      <span style="color:#D4AF37;font-weight:700;">PolitIQ</span>
+    </div>
+    <div style="color:#475569;font-size:0.8rem;">AI Government & Political Intelligence Platform · Built for Professionals</div>
+    <div style="color:#334155;font-size:0.75rem;margin-top:12px;">© 2025 PolitIQ · CONFIDENTIAL</div>
+  </footer>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: SIGN IN
+════════════════════════════════════════════════════════════ -->
+<div id="screen-signin" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: REGISTER
+════════════════════════════════════════════════════════════ -->
+<div id="screen-register" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: DASHBOARD
+════════════════════════════════════════════════════════════ -->
+<div id="screen-dashboard" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: INTELLIGENCE FEED
+════════════════════════════════════════════════════════════ -->
+<div id="screen-intelligence" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: SENTIMENT
+════════════════════════════════════════════════════════════ -->
+<div id="screen-sentiment" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: DEBATE PREP
+════════════════════════════════════════════════════════════ -->
+<div id="screen-debate_prep" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: INFLUENCE MAP
+════════════════════════════════════════════════════════════ -->
+<div id="screen-influence_map" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: CRISIS RESPONSE
+════════════════════════════════════════════════════════════ -->
+<div id="screen-crisis" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: BRIEFINGS
+════════════════════════════════════════════════════════════ -->
+<div id="screen-briefings" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: WATCHLIST
+════════════════════════════════════════════════════════════ -->
+<div id="screen-watchlist" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: ALERTS
+════════════════════════════════════════════════════════════ -->
+<div id="screen-alerts" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: SETTINGS
+════════════════════════════════════════════════════════════ -->
+<div id="screen-settings" class="screen">
+  <div style="min-height:100vh;background:#0a0a12;color:#e2e8f0;padding:40px;font-family:'Inter',sans-serif;">
+    <h2 style="color:#D4AF37;margin-bottom:24px;">⚙️ Account Settings</h2>
+    <div style="max-width:500px;">
+      <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:24px;margin-bottom:16px;">
+        <h3 style="margin:0 0 16px;font-size:0.95rem;color:#e2e8f0;">Profile</h3>
+        <div style="color:#64748b;font-size:0.85rem;margin-bottom:12px;" id="settings-user-info">Loading...</div>
+        <button onclick="if(window.PolitIQAuth)window.PolitIQAuth.signOut();" style="padding:8px 18px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);border-radius:8px;color:#ef4444;cursor:pointer;font-size:0.85rem;">Sign Out</button>
+      </div>
+      <a data-screen="dashboard" style="color:#D4AF37;font-size:0.85rem;cursor:pointer;text-decoration:none;">← Back to Dashboard</a>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCREEN: ADMIN
+════════════════════════════════════════════════════════════ -->
+<div id="screen-admin" class="screen"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     SCRIPTS — load order matters
+════════════════════════════════════════════════════════════ -->
+<script src="./config.js"></script>
+<script src="./data.js"></script>
+<script src="./auth.js"></script>
+<script src="./intelligence.js"></script>
+<script src="./portal.js"></script>
+<script src="./dashboard.js"></script>
+<script src="./admin.js"></script>
+<script src="./modules.js"></script>
+<script src="./app.js"></script>
+
+<!-- Inline boot polish -->
+<script>
+// Settings screen — populate user info on enter
+document.addEventListener('click', function(e) {
+  var link = e.target.closest('[data-screen="settings"]');
+  if (link) {
+    setTimeout(function() {
+      var el = document.getElementById('settings-user-info');
+      if (!el) return;
+      var profile = window.currentPolitIQProfile;
+      var user    = window.currentPolitIQUser;
+      if (profile || user) {
+        el.innerHTML = '<strong style="color:#e2e8f0;">' + (profile && profile.display_name || (user && user.email)) + '</strong><br/>'
+          + '<span>Email: ' + (user && user.email || '—') + '</span><br/>'
+          + '<span>Role: ' + (profile && profile.role || '—') + ' · Plan: ' + (profile && profile.plan || 'free') + '</span>';
+      }
+    }, 100);
+  }
+});
+</script>
+
+</body>
+</html>
